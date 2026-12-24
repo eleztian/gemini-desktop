@@ -1,7 +1,7 @@
 {
   "name": "gemini-desktop",
-  "version": "0.1.0",
-  "description": "Magpie plugin: Gemini desktop app — Antigravity (agy) models + Gemini task-mode tools",
+  "version": "0.2.0",
+  "description": "Magpie plugin: Gemini desktop app — task-mode tools (default), Antigravity API mode, image-generation provider",
   "type": "module",
   "main": "./index.mjs",
   "files": [
@@ -21,8 +21,8 @@
   "magpie": {
     "name": "Gemini Desktop",
     "summary": {
-      "en": "Gemini desktop app: Antigravity models as a provider, and Gemini task mode as tools.",
-      "zh": "Gemini 桌面端：Antigravity 模式当模型供应商，Gemini 任务模式当工具。"
+      "en": "Gemini desktop app: task-mode tools (default), Antigravity API mode, and image-generation provider.",
+      "zh": "Gemini 桌面端：任务模式工具（默认）、Antigravity API 模式、生图供应商。"
     },
     "maxConcurrency": 4,
     "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjgiIHkxPSI4IiB4Mj0iNTYiIHkyPSI1NiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM0Mjg1RjQiLz48c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiM5QjcyQ0IiLz4KPHN0b3Agb2Zmc2V0PSIwLjc1IiBzdG9wLWNvbG9yPSIjRDk2NTcwIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjRjJBNjBDIi8+CjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPgo8cGF0aCBkPSJNMzIgM2MyIDE0LjggMTIuMiAyNSAyNyAyNy0xNC44IDItMjUgMTIuMi0yNyAyNy0yLTE0LjgtMTIuMi0yNS0yNy0yN0MxOS44IDI4IDMwIDE3LjggMzIgM1oiIGZpbGw9InVybCgjZykiLz4KPC9zdmc+"
