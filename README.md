@@ -54,6 +54,8 @@ magpie library sync
 | `gemini-desktop_models` | 列出 agy 可用模型 |
 | `gemini-desktop_status` | agy 服务状态、权限预设、模型数、desktop 任务模式是否就绪 |
 | `gemini-desktop_open` | 在 Gemini 桌面版打开 agy 会话 |
+| `gemini-desktop_diagnose` | 诊断：最近任务成功率、失败原因分布、平均耗时，当前模型占位/锁/槽位状态 |
+| `gemini-desktop_log` | 查事件日志（`{limit, task}`）：每条事件的阶段、耗时、错误 |
 
 ## desktop 模式（默认）
 
@@ -151,6 +153,15 @@ curl -X POST http://127.0.0.1:3425/v1/images/generations \
 - `web-*` 走 Gemini App 传输；`agy-*` 转给同一个 Nano Banana。
 - 聊天模型已下线（太慢、不支持 tools），代码保留：把 `index.mjs` 里的 `IMAGE_ONLY` 改成 `false` 可恢复。
 - 其它 `web-*` / `agy-*` 模型不在列表里，但 `run` 的 `mode` 与模型参数仍可用。
+
+## 可观测性
+
+- **事件日志** `~/.cache/gemini-desktop/events.jsonl`：每个任务的关键阶段一条事件（start / bind / sent / done / error），带时间戳、耗时、模型、cwd、错误。
+- **任务文件** `~/.cache/gemini-desktop/tasks/<id>.json`：结果 + `phases`（各阶段耗时 ms）。
+- **`diagnose` 工具**：最近 N 个任务的成功率、失败原因分布（按错误归类）、平均耗时、当前模型占位/锁/槽位/最近失败。
+- **`log` 工具**：最近 N 条事件，或按任务 id 过滤。
+
+排查问题时先调 `diagnose`，看失败原因分布，再 `log` 看具体任务的阶段耗时。
 
 ## 配置
 

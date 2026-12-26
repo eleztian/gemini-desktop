@@ -7,6 +7,7 @@
 import { spawn } from "node:child_process"
 import { desktopState, desktopTaskResult, helperReady, listDesktopTasks, prepareSlots, pruneSlots, runDesktopTask, slotStatus, startDesktopTaskAsync } from "./lib/desktop.mjs"
 import { sseInfo } from "./lib/sse.mjs"
+import { diagnose, readEvents } from "./lib/events.mjs"
 import { GeminiWebPlugin } from "./vendor/gemini-app/index.mjs"
 import { webImages, webModels, webRun } from "./lib/web.mjs"
 import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs"
@@ -1352,6 +1353,30 @@ export const AgyTools = async () => ({
           rows.push([id, info.displayName || "", info.maxTokens || "", info.maxOutputTokens || ""].join("\t"))
         }
         return rows.join("\n")
+      },
+    },
+    diagnose: {
+      description: "诊断 desktop 模式：最近任务成功率、失败原因分布、平均耗时，以及当前模型占位/锁/槽位状态。",
+      args: { type: "object", properties: { limit: { type: "number", description: "统计最近多少个任务，默认 30" } } },
+      async execute(args) {
+        return diagnose({ limit: Number((args && args.limit) || 30) })
+      },
+    },
+    log: {
+      description: "查 desktop 任务的事件日志（最近 N 条，新的在后）：每条的阶段、耗时、错误。",
+      args: { type: "object", properties: { limit: { type: "number", description: "最多返回多少条，默认 50" }, task: { type: "string", description: "只看某个任务 id" } } },
+      async execute(args) {
+        let evs = readEvents(500)
+        const task = args && args.task
+        if (task) evs = evs.filter((e) => e.task === task)
+        const lim = Number((args && args.limit) || 50)
+        const out = evs.slice(-lim).map((e) => {
+          const t = new Date(e.ts).toTimeString().slice(0, 8)
+          const { ts, type, task: tk, ...rest } = e
+          const kv = Object.entries(rest).map(([k, v]) => k + "=" + (typeof v === "object" ? JSON.stringify(v) : v)).join(" ")
+          return `${t} [${tk}] ${type} ${kv}`.trim()
+        })
+        return out.length ? out.join("\n") : "还没有事件"
       },
     },
     status: {
