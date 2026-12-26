@@ -247,28 +247,24 @@ func geminiApp() -> NSRunningApplication {
 }
 
 /// 主窗口：优先标题以 "Gemini" 开头的那扇，跳过设置/弹窗（它们也会出现在 AXWindows 里）
+/// 真正的窗口才认：subrole 必须是 AXStandardWindow。
+/// 实测 Gemini.app 隐藏后 AXWindows 会返回一个 AXApplication（自引用），不是窗口。
 func pickWindow(_ ws: [AXUIElement]) -> AXUIElement? {
     let skip: [String] = ["常规", "设置", "Settings", "General", "关于"]
     var best: AXUIElement? = nil
     for w in ws {
+        guard str(w, kAXSubroleAttribute) == "AXStandardWindow" else { continue }
         let t = str(w, kAXTitleAttribute)
         if skip.contains(where: { t.hasPrefix($0) }) { continue }
         if t.hasPrefix("Gemini") { return w }
         if best == nil { best = w }
     }
-    return best ?? ws.first
+    return best
 }
 
 func mainWindow(_ ax: AXUIElement) -> AXUIElement? {
-    // 新版 Antigravity 2.42：AXWindows 有时返回 0 个（窗口其实还在），
-    // 这时退回 AXFocusedWindow / AXMainWindow。
-    if let ws = attr(ax, kAXWindowsAttribute) as? [AXUIElement], !ws.isEmpty {
-        if let w = pickWindow(ws) { return w }
-    }
-    for name in [kAXFocusedWindowAttribute, kAXMainWindowAttribute] {
-        if let any = attr(ax, name) { return (any as! AXUIElement) }
-    }
-    return nil
+    guard let ws = attr(ax, kAXWindowsAttribute) as? [AXUIElement], !ws.isEmpty else { return nil }
+    return pickWindow(ws)
 }
 
 struct Found {
@@ -365,6 +361,62 @@ case "authorize", "trust":
 
 case "version":
     emit(["helper": "1.0", "trusted": trusted])
+
+case "ensure-window":
+    // 窗口拿不到（被隐藏/最小化/异常）时恢复：菜单栏「打开应用」→ open -g googlegemini://newchat → 等窗口出现
+    // 参考 Castor ensureMainWindow：先记录原状态，恢复后把 Gemini 还原成原来的 hidden/minimized（不打扰用户）
+    let app0 = geminiApp()
+    let ax0 = AXUIElementCreateApplication(app0.processIdentifier)
+    if mainWindow(ax0) != nil { emit(["ok": true, "how": "already"]); break }
+    let wasHidden = app0.isHidden
+    let prevFront = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
+    var how = ""
+    // 1) 菜单栏「打开应用」AXPress
+    if let item = menuItem(ax0, ["打开应用", "Open App", "Open Gemini"]) {
+        _ = press(item)
+        var waited = 0
+        while waited < 30 && mainWindow(ax0) == nil { usleep(200000); waited += 1 }
+        if mainWindow(ax0) != nil { how = "menu" }
+    }
+    // 2) open -g googlegemini://newchat（后台，不抢焦点）
+    if how.isEmpty {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        p.arguments = ["-g", "googlegemini://newchat"]
+        try? p.run(); p.waitUntilExit()
+        var waited = 0
+        while waited < 40 && mainWindow(ax0) == nil { usleep(200000); waited += 1 }
+        if mainWindow(ax0) != nil { how = "open-url" }
+    }
+    // 2.5) 兜底：窗口还在（onscreen）但 AX 树异常（AXWindows 返回 AXApplication）：重启 App
+    if how.isEmpty {
+        var ws0: AnyObject?; _ = AXUIElementCopyAttributeValue(ax0, kAXWindowsAttribute as CFString, &ws0)
+        let hasWindow = ((ws0 as? [AXUIElement]) ?? []).contains { str($0, kAXSubroleAttribute) == "AXStandardWindow" }
+        if !hasWindow {
+            // 先尝试 quit + open -g -j（后台启动，不抢焦点）
+            let q = Process(); q.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+            q.arguments = ["-e", "tell application \"Gemini\" to quit"]; try? q.run(); q.waitUntilExit()
+            usleep(1500000)
+            let o = Process(); o.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+            o.arguments = ["-g", "-j", "-a", "/Applications/Gemini.app"]; try? o.run(); o.waitUntilExit()
+            var waited = 0
+            while waited < 50 && mainWindow(ax0) == nil { usleep(200000); waited += 1 }
+            if mainWindow(ax0) != nil { how = "restart" }
+        }
+    }
+    // 3) 还原原状态：原来 hidden 就再 hide；否则如果被带到前台了，把前台还给原应用
+    if how.isEmpty == false {
+        if wasHidden && !app0.isHidden {
+            _ = AXUIElementSetAttributeValue(ax0, kAXHiddenAttribute as CFString, kCFBooleanTrue)
+        }
+        let curFront = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
+        if !prevFront.isEmpty && curFront != prevFront {
+            if let prev = NSRunningApplication.runningApplications(withBundleIdentifier: prevFront).first {
+                prev.activate()
+            }
+        }
+    }
+    emit(["ok": !how.isEmpty, "how": how, "wasHidden": wasHidden])
 
 case "probe":
     var wins: AnyObject?

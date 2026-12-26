@@ -202,6 +202,7 @@ gemini-desktop/
 
 ## 已知限制
 
+- **窗口恢复**（参考 Castor）：窗口被隐藏/最小化/异常时，`ensure-window` 会依次尝试菜单栏「打开应用」AXPress → `open -g googlegemini://newchat` → 重启 App（`open -g -j`），并还原原状态（hidden/前台），不抢焦点。
 - **agy hub 可能没在运行**：`antigravity` 模式依赖它；desktop 模式不依赖。
 - **`folders` 菜单在对话模式下没有「文件夹」按钮**：靠缓存兜底。
 - **`reply` 回读不可靠**：新 UI 的回答文本不在 AXStaticText 里；可靠路径是 `result.md`（cwd 在关联文件夹下且绑定成功）。
