@@ -399,8 +399,8 @@ case "window-health":
 case "ensure-window":
     // 窗口拿不到（被隐藏/最小化/异常）时恢复：菜单栏「打开应用」→ open -g googlegemini://newchat → 等窗口出现
     // 参考 Castor ensureMainWindow：先记录原状态，恢复后把 Gemini 还原成原来的 hidden/minimized（不打扰用户）
-    let app0 = geminiApp()
-    let ax0 = AXUIElementCreateApplication(app0.processIdentifier)
+    var app0 = geminiApp()
+    var ax0 = AXUIElementCreateApplication(app0.processIdentifier)
     if mainWindow(ax0) != nil { emit(["ok": true, "how": "already"]); break }
     let wasHidden = app0.isHidden
     let prevFront = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
@@ -422,20 +422,26 @@ case "ensure-window":
         while waited < 40 && mainWindow(ax0) == nil { usleep(200000); waited += 1 }
         if mainWindow(ax0) != nil { how = "open-url" }
     }
-    // 2.5) 兜底：窗口还在（onscreen）但 AX 树异常（AXWindows 返回 AXApplication）：重启 App
+    // 2.5) 兜底：窗口还在但 AX 树异常（AXWindows 返回 AXApplication）：重启 App
     if how.isEmpty {
         var ws0: AnyObject?; _ = AXUIElementCopyAttributeValue(ax0, kAXWindowsAttribute as CFString, &ws0)
         let hasWindow = ((ws0 as? [AXUIElement]) ?? []).contains { str($0, kAXSubroleAttribute) == "AXStandardWindow" }
         if !hasWindow {
-            // 先尝试 quit + open -g -j（后台启动，不抢焦点）
+            // quit + open -g -j（后台启动，不抢焦点）；重启后要重新拿新进程的 AX 元素
             let q = Process(); q.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
             q.arguments = ["-e", "tell application \"Gemini\" to quit"]; try? q.run(); q.waitUntilExit()
             usleep(1500000)
             let o = Process(); o.executableURL = URL(fileURLWithPath: "/usr/bin/open")
             o.arguments = ["-g", "-j", "-a", "/Applications/Gemini.app"]; try? o.run(); o.waitUntilExit()
+            // 等新进程出现并拿到新的 AX 元素
             var waited = 0
-            while waited < 50 && mainWindow(ax0) == nil { usleep(200000); waited += 1 }
-            if mainWindow(ax0) != nil { how = "restart" }
+            while waited < 60 {
+                if let fresh = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == "com.google.GeminiMacOS" }) {
+                    let axNew = AXUIElementCreateApplication(fresh.processIdentifier)
+                    if mainWindow(axNew) != nil { app0 = fresh; ax0 = axNew; how = "restart"; break }
+                }
+                usleep(200000); waited += 1
+            }
         }
     }
     // 3) 还原原状态：原来 hidden 就再 hide；否则如果被带到前台了，把前台还给原应用
