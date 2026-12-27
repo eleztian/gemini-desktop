@@ -163,6 +163,15 @@ curl -X POST http://127.0.0.1:3425/v1/images/generations \
 
 排查问题时先调 `diagnose`，看失败原因分布，再 `log` 看具体任务的阶段耗时。
 
+### 失败快照 / 告警 / 自动恢复
+
+- **失败时记录窗口健康快照**：`error` 事件里带 `win`（pid、hidden、active、axWindows、standardWindows、winRoles、onscreen、mainWindowFound/title）—— 直接看出是不是窗口/隐藏/AX 异常。
+- **连续失败告警**：`alerts.json` 记录连续失败计数，≥3 次触发 `alerted`；成功清零。`diagnose` 会显示。
+- **自动重启**（`watchdog.json` 记录次数）：
+  - 连续失败 ≥3 次 → 自动调 `ensure-window` 恢复（菜单→open-url→重启），恢复后继续。
+  - **主动预防重启**（GeminiDock 思路）：Gemini.app 连续运行超过 `GEMINI_DESKTOP_MAX_UPTIME_HOURS`（默认 20h）且没有别的任务在跑时重启一次；有草稿先备份到 `draft-backup-*.txt`。
+  - 可用 `GEMINI_DESKTOP_PROACTIVE_RESTART=off` 关掉主动重启。
+
 ## 配置
 
 | 环境变量 | 默认 | 说明 |
@@ -172,6 +181,8 @@ curl -X POST http://127.0.0.1:3425/v1/images/generations \
 | `GEMINI_DESKTOP_SLOTS_TOTAL` | 12 | 全局槽位上限 |
 | `GEMINI_DESKTOP_SSE_PORT` | 8789 | SSE 端口 |
 | `GEMINI_DESKTOP_AUTO_APPROVE` | `on` | 是否自动放行权限询问 |
+| `GEMINI_DESKTOP_MAX_UPTIME_HOURS` | 20 | 主动预防重启的 uptime 阈值（小时） |
+| `GEMINI_DESKTOP_PROACTIVE_RESTART` | `on` | 是否启用 uptime 主动重启 |
 | `MAGPIE_AGY_DIR` | — | 覆盖 agy daemon 目录（测试用） |
 
 状态目录：`~/.cache/gemini-desktop/`（`slots.json`、`slot-binds.json`、`folders.json`、`model-pin.json`、`locks/`、`tasks/`）。

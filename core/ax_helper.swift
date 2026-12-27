@@ -362,6 +362,40 @@ case "authorize", "trust":
 case "version":
     emit(["helper": "1.0", "trusted": trusted])
 
+case "window-health":
+    // 窗口健康快照：给诊断用。不改变任何状态。
+    let app0 = geminiApp()
+    let ax0 = AXUIElementCreateApplication(app0.processIdentifier)
+    var ws0: AnyObject?; _ = AXUIElementCopyAttributeValue(ax0, kAXWindowsAttribute as CFString, &ws0)
+    let arr = (ws0 as? [AXUIElement]) ?? []
+    var winRoles: [String] = []
+    var stdCount = 0
+    for w in arr {
+        let role = str(w, kAXRoleAttribute); let sub = str(w, kAXSubroleAttribute)
+        if sub == "AXStandardWindow" { stdCount += 1 }
+        winRoles.append(role + (sub.isEmpty ? "" : "/" + sub))
+    }
+    // CGWindowList：看有没有 onscreen 的窗口（含隐藏时窗口是否在屏幕上）
+    var onscreen = 0
+    if let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] {
+        for w in list where (w[kCGWindowOwnerName as String] as? String ?? "").contains("Gemini") {
+            let b = w[kCGWindowBounds as String] as? [String: Any] ?? [:]
+            if (b["Width"] as? Double ?? 0) > 200 { onscreen += 1 }
+        }
+    }
+    let mw = mainWindow(ax0)
+    emit([
+        "pid": Int(app0.processIdentifier),
+        "hidden": app0.isHidden,
+        "active": app0.isActive,
+        "axWindows": arr.count,
+        "standardWindows": stdCount,
+        "winRoles": winRoles,
+        "onscreen": onscreen,
+        "mainWindowFound": mw != nil,
+        "mainWindowTitle": mw.map { str($0, kAXTitleAttribute) } ?? "",
+    ])
+
 case "ensure-window":
     // 窗口拿不到（被隐藏/最小化/异常）时恢复：菜单栏「打开应用」→ open -g googlegemini://newchat → 等窗口出现
     // 参考 Castor ensureMainWindow：先记录原状态，恢复后把 Gemini 还原成原来的 hidden/minimized（不打扰用户）
