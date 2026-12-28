@@ -401,6 +401,12 @@ case "ensure-window":
     // 参考 Castor ensureMainWindow：先记录原状态，恢复后把 Gemini 还原成原来的 hidden/minimized（不打扰用户）
     var app0 = geminiApp()
     var ax0 = AXUIElementCreateApplication(app0.processIdentifier)
+    // 最小化的窗口：先取消最小化（窗口在但被缩到 Dock，AXWindows 可能仍返回但不可用）
+    if let mw = mainWindow(ax0), (attr(mw, kAXMinimizedAttribute) as? Bool) == true {
+        _ = AXUIElementSetAttributeValue(mw, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+        usleep(400000)
+        if mainWindow(ax0) != nil { emit(["ok": true, "how": "unminimized"]); break }
+    }
     if mainWindow(ax0) != nil { emit(["ok": true, "how": "already"]); break }
     let wasHidden = app0.isHidden
     let prevFront = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
