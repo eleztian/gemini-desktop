@@ -660,6 +660,28 @@ case "bound":
     }
     emit(["items": out])
 
+case "connected-folders":
+    // 从 Gemini 的 plist 书签直接读「已连接的文件夹」（完整路径），不打开菜单、不弹窗。
+    // 参考 GeminiDock readAuthorizedConnectedFolders。
+    var paths: [String] = []
+    let plistPath = NSHomeDirectory() + "/Library/Preferences/com.google.GeminiMacOS.plist"
+    if let dict = NSDictionary(contentsOfFile: plistPath) {
+        for key in dict.allKeys {
+            let k = key as? String ?? ""
+            guard k.contains("connected_folders") else { continue }
+            if let bms = dict[key] as? [String: Data] {
+                for (_, data) in bms {
+                    if let vals = URL.resourceValues(forKeys: [.pathKey], fromBookmarkData: data),
+                       let p = vals.path, !p.isEmpty {
+                        if !paths.contains(p) { paths.append(p) }
+                    }
+                }
+            }
+        }
+    }
+    paths.sort { $0.count > $1.count }   // 最具体的在前
+    emit(["items": paths])
+
 case "folders":
     guard let w = mainWindow(ax) else { fail("没有窗口", code: 3) }
     var btn = bfs(w).first(where: { str($0, kAXRoleAttribute) == "AXButton" && labelMatches($0, ["文件夹"]) })
@@ -788,7 +810,8 @@ case "composer":
     let v = str(c, kAXValueAttribute)
     emit(["empty": v.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
           "chars": v.count,
-          "preview": String(v.prefix(80))])
+          "preview": String(v.prefix(80)),
+          "text": v])   // 全文：用来区分「自己残留的 brief」和「用户草稿」
 
 case "busy":
     guard let w = mainWindow(ax) else { fail("没有窗口", code: 3) }

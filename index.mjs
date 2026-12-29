@@ -1198,7 +1198,13 @@ export const AgyTools = async () => ({
             ].filter(Boolean).join("\n")
           }
           const t = await runDesktopTask(common)
-          const head = t.from === "file" ? "" : "_(结果来自会话文本回读，可能不完整)_\n\n"
+          let head = ""
+          if (t.from === "timeout") {
+            head = "⏱ 超时，没有拿到 result.md（不算完成）。" +
+              (t.replyHint ? "\n界面最后一段文字（仅供参考）：" + String(t.replyHint).slice(0, 200) : "") + "\n\n"
+          } else if (t.from !== "file") {
+            head = "_(结果来自会话文本回读，可能不完整)_\n\n"
+          }
           const arts = (t.artifacts || []).map((a) => "- " + a.how + " `" + a.path + "`")
           return pre + [
             head + (t.pending ? "⚠️ Gemini 在等你确认：" + String(t.pending.text || "").slice(0, 200) + "\n\n" : "") + t.result,
